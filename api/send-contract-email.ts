@@ -119,26 +119,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     console.log('✅ Email with PDF attachment sent successfully via Brevo!');
     console.log('📧 Message ID:', emailData.messageId);
 
-    // Always send a copy to the fixed internal address
-    const COPY_EMAIL = 'mhdauto16@gmail.com';
-    console.log(`📤 Sending copy to ${COPY_EMAIL}`);
-    const copyResponse = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: {
-        'api-key': BREVO_API_KEY,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        sender: {
-          name: 'AUTO LOCATION',
-          email: payload.sender || 'mhdauto16@gmail.com',
+    // Send a copy of the same document to the sender's own email address
+    // (the configured contact email) and to the internal archive address.
+    const INTERNAL_COPY_EMAIL = 'mhdauto16@gmail.com';
+    const senderEmail = String(payload.sender || INTERNAL_COPY_EMAIL).trim().toLowerCase();
+    const clientEmailNormalized = String(payload.email).trim().toLowerCase();
+    const copyRecipients = [senderEmail, INTERNAL_COPY_EMAIL]
+      .map((e) => String(e || '').trim().toLowerCase())
+      .filter((e, i, arr) => !!e && arr.indexOf(e) === i && e !== clientEmailNormalized);
+    const copiesSent = [];
+
+    for (const copyEmail of copyRecipients) {
+      console.log(`📤 Sending copy to ${copyEmail}`);
+      const copyResponse = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': BREVO_API_KEY,
+          'Content-Type': 'application/json',
         },
-        to: [{ email: COPY_EMAIL }],
-        subject:
-          payload.language === 'fr'
-            ? `[Copie] ${docLabel} - ${payload.clientName}`
-            : `[نسخة] ${docLabel} - ${payload.clientName}`,
-        htmlContent: `
+        body: JSON.stringify({
+          sender: {
+            name: 'AUTO LOCATION',
+            email: senderEmail,
+          },
+          to: [{ email: copyEmail }],
+          subject:
+            payload.language === 'fr'
+              ? `[Copie] ${docLabel} - ${payload.clientName}`
+              : `[نسخة] ${docLabel} - ${payload.clientName}`,
+          htmlContent: `
 <html>
 <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
   <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -155,20 +164,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   </div>
 </body>
 </html>
-        `,
-        attachment: [
-          {
-            content: payload.pdfBase64,
-            name: `${docType}_${payload.reservationId}.pdf`,
-          },
-        ],
-      }),
-    });
-    if (!copyResponse.ok) {
-      const errText = await copyResponse.text();
-      console.error('❌ Failed to send copy:', errText);
-    } else {
-      console.log('✅ Copy sent successfully!');
+          `,
+          attachment: [
+            {
+              content: payload.pdfBase64,
+              name: `${docType}_${payload.reservationId}.pdf`,
+            },
+          ],
+        }),
+      });
+
+      if (!copyResponse.ok) {
+        const errText = await copyResponse.text();
+        console.error(`❌ Failed to send copy to ${copyEmail}:`, errText);
+      } else {
+        copiesSent.push(copyEmail);
+        console.log(`✅ Copy sent successfully to ${copyEmail}!`);
+      }
     }
 
     const response = {
@@ -176,7 +188,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       message: `${docLabel} PDF sent successfully`,
       details: {
         to: payload.email,
-        from: payload.sender || 'mhdauto16@gmail.com',
+        copies: copiesSent,
+        from: senderEmail,
         subject:
           payload.language === 'fr'
             ? `${docLabel} - AUTO LOCATION`
