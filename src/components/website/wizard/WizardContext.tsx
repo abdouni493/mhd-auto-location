@@ -309,10 +309,13 @@ export const ReservationWizardProvider: React.FC<ProviderProps> = ({
     load();
   }, []);
 
-  // Voitures proposées à l'étape 1 : filtrées par la recherche du landing
+  // Voitures proposées à l'étape 1 : filtrées par la recherche du landing,
+  // triées du tarif journalier le plus bas au plus élevé
   const availableCars = useMemo(() => {
-    if (!search || !unavailableIds) return cars;
-    return cars.filter(c => !unavailableIds.includes(c.id));
+    const available = !search || !unavailableIds
+      ? cars
+      : cars.filter(c => !unavailableIds.includes(c.id));
+    return [...available].sort((a, b) => a.priceDay - b.priceDay);
   }, [cars, search, unavailableIds]);
 
   // Changer de voiture réinitialise les dates (les dates bloquées diffèrent par

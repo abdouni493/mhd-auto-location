@@ -20,9 +20,10 @@ export const SpecialOffersListing: React.FC<SpecialOffersListingProps> = ({
 
   // Promotions affichées : actives (non masquées), dans leur période de validité,
   // et dont la voiture n'est pas masquée du site.
-  const activeOffers = specialOffers.filter(
-    o => isSpecialOfferCurrent(o) && o.car.isHiddenFromSite !== true
-  );
+  // Triées du prix promotionnel le plus bas au plus élevé.
+  const activeOffers = specialOffers
+    .filter(o => isSpecialOfferCurrent(o) && o.car.isHiddenFromSite !== true)
+    .sort((a, b) => a.newPrice - b.newPrice);
 
   return (
     <div className="relative min-h-screen bg-vel-void py-24 px-4 sm:px-6 lg:px-8 overflow-hidden">

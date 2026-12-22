@@ -34,6 +34,15 @@ export const OffersListing: React.FC<OffersListingProps> = ({ lang, cars, specia
     ? cars
     : cars.filter(c => active === 'DZD' || isCurrencyEnabled(c.currencies as any, active));
 
+  // Du moins cher au plus cher, selon le tarif journalier affiché sur la carte
+  // (promotion comprise, dans la devise choisie : le taux varie par voiture).
+  const sortCurrency: CurrencyCode = display === 'ALL' ? 'DZD' : active;
+  const displayedPrice = (car: Car) => {
+    const dzd = getCurrentSpecialOfferForCar(car.id, specialOffers)?.newPrice ?? car.priceDay;
+    return convertFromDzd(dzd, sortCurrency, getCarRate(car.currencies as any, sortCurrency));
+  };
+  const sortedCars = [...visibleCars].sort((a, b) => displayedPrice(a) - displayedPrice(b));
+
   const openDetails = (car: Car) => {
     setSelectedCar(car);
     setShowDetails(true);
@@ -79,7 +88,7 @@ export const OffersListing: React.FC<OffersListingProps> = ({ lang, cars, specia
 
         {/* Grille compacte : 1 (<360px) / 2 (téléphone) / 3 (tablette) / 4 (desktop) */}
         <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
-          {visibleCars.map((car, index) => {
+          {sortedCars.map((car, index) => {
             const promo = getCurrentSpecialOfferForCar(car.id, specialOffers);
             const specs = [
               { icon: Fuel, value: car.energy },
